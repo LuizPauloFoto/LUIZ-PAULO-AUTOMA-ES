@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Stream Deck - LUIZ PAULO AUTOMAÇÕES</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/logo.png">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:Segoe UI,system-ui,sans-serif;background:#12151c;color:#e8ebf2;display:flex;flex-direction:column;user-select:none;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+#barra{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#1a1f2a;border-bottom:1px solid #2a3140;flex:none}
+#cenas{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:thin}
+.cena{border:1px solid #2f384a;background:#222938;border-radius:8px;padding:6px 14px;white-space:nowrap;font-size:14px}
+.cena:hover{background:#2b3449}
+.cena.at{background:#0b7a47;border-color:#0b7a47;color:#fff;font-weight:600}
+.ib{border:1px solid #2f384a;background:#222938;border-radius:8px;padding:6px 11px;font-size:14px}
+.ib:hover{background:#2b3449}
+.ib.at{background:#b7791f;border-color:#b7791f;color:#fff}
+#grade{flex:1;display:grid;gap:10px;padding:12px;min-height:0}
+.tecla{container-type:size;position:relative;border-radius:14px;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqh;text-align:center;overflow:hidden;min-width:0;min-height:0;padding:4px;transition:transform .08s,filter .12s}
+.tecla.cheia{box-shadow:0 2px 6px #0006}
+.tecla.cheia:hover{filter:brightness(1.12)}
+.tecla.cheia:active{transform:scale(.95)}
+.tecla.vazia{background:#181d27;border:2px dashed #2a3140;color:#4a5468}
+.tecla.vazia .ic{font-size:30cqmin;opacity:.5}
+.tecla .ic{font-size:44cqmin;line-height:1}
+.tecla .nm{font-size:max(11px,13cqmin);font-weight:600;line-height:1.1;max-width:94%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+body.edit .tecla{cursor:grab;border-color:#b7791f66}
+body.edit .tecla.vazia{cursor:pointer}
+.tecla.alvo{outline:3px solid #fbbf24}
+.tecla.erro{animation:tr .35s}
+@keyframes tr{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#msg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#b3261e;color:#fff;padding:8px 16px;border-radius:8px;font-size:14px;display:none;max-width:90%;z-index:20}
+#vel{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:10}
+#vel.on{display:flex}
+.cx{background:#1c2230;border:1px solid #2f384a;border-radius:14px;padding:18px 20px;width:min(440px,94vw);max-height:94vh;overflow:auto;user-select:text}
+.cx h3{margin:0 0 12px;font-size:17px}
+.cx label{display:block;font-size:12px;color:#9aa4b8;margin:10px 0 4px}
+.cx input[type=text],.cx input[type=number],.cx select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2f384a;background:#12151c;color:#e8ebf2;font:inherit;font-size:14px}
+.lin{display:flex;gap:8px;align-items:center}
+.lin>*{flex:1}
+.lin>button{flex:none}
+.bt{border:0;border-radius:8px;padding:8px 16px;background:#2b3449;font-size:14px}
+.bt.pr{background:#0b7a47;color:#fff;font-weight:600}
+.bt.pe{background:#b3261e;color:#fff}
+.rod{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.icones{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow:auto;margin-top:6px}
+.icones button{border:1px solid #2f384a;background:#12151c;border-radius:6px;font-size:20px;width:36px;height:34px;padding:0}
+.icones button.at{border-color:#0b7a47;background:#16352a}
+.cores{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.cores button{width:28px;height:28px;border-radius:50%;border:2px solid #0000;padding:0}
+.cores button.at{border-color:#fff}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:#e8ebf2;margin-top:12px}
+.nota{font-size:12px;color:#8892a6;margin-top:6px}
+</style></head>
+<body>
+<div id="barra">
+  <div id="cenas"></div>
+  <button class="ib" id="bEdit" title="Editar teclas: clique para configurar, arraste para trocar de lugar">✏️ Editar</button>
+  <button class="ib" id="bCfg" title="Configurações">⚙️</button>
+</div>
+<div id="grade"></div>
+<div id="msg"></div>
+<div id="vel"><div class="cx" id="cx"></div></div>
+<script>
+const ICONES = ['📁','🌐','🖥️','📄','🖼️','📷','🎞️','🎵','🖨️','🧮','📝','📊','📧','💬','🛒','💰','🧾','🔧','⚙️','🔍','⭐','❤️','🏠','☁️','📦','🗂️','🎨','✂️','📐','🧰','💻','📱','🔒','⏰','📅','🚀','🎬','🎮','📞','🛠️'];
+const CORES = ['#0b7a47','#2563eb','#7c3aed','#db2777','#dc2626','#ea580c','#ca8a04','#0891b2','#475569','#111827'];
+const TIPOS = {programa:'Programa / comando', pasta:'Pasta', site:'Site', arquivo:'Arquivo', app:'Abrir o LUIZ PAULO AUTOMAÇÕES'};
+let C = null, edit = false, arrasta = null;
+const $ = s => document.querySelector(s);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(rota, d) {
+  try { const r = await fetch(rota, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(d || {})}); return await r.json(); }
+  catch (e) { return {ok: false, erro: 'O programa principal foi fechado.'}; }
+}
+function aviso(t) { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(aviso.t); aviso.t = setTimeout(() => m.style.display = 'none', 3500); }
+async function salvar() { const r = await api('/api/deck/gravar', {config: C}); if (r.ok) C = r.config; }
+
+function corTexto(h) { const n = parseInt((h || '#444').slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#111' : '#fff'; }
+
+function desenhar() {
+  document.body.classList.toggle('edit', edit);
+  $('#bEdit').classList.toggle('at', edit);
+  $('#bEdit').textContent = edit ? '✔ Concluir' : '✏️ Editar';
+  $('#cenas').innerHTML = C.cenas.slice(0, C.ncenas).map((c, i) => `<button class="cena${i === C.cena ? ' at' : ''}" data-i="${i}">${esc(c.nome)}</button>`).join('');
+  const g = $('#grade');
+  g.style.gridTemplateColumns = `repeat(${C.colunas},minmax(0,1fr))`;
+  g.style.gridTemplateRows = `repeat(${C.linhas},minmax(0,1fr))`;
+  const tk = C.cenas[C.cena].teclas;
+  let h = '';
+  for (let i = 0; i < C.colunas * C.linhas; i++) {
+    const t = tk[i];
+    if (t && (t.nome || t.alvo || t.tipo === 'app')) {
+      const cor = t.cor || CORES[0];
+      h += `<div class="tecla cheia" draggable="${edit}" data-p="${i}" style="background:${esc(cor)};color:${corTexto(cor)}"><div class="ic">${esc(t.icone || '⭐')}</div><div class="nm">${esc(t.nome)}</div></div>`;
+    } else h += `<div class="tecla vazia" data-p="${i}"><div class="ic">+</div></div>`;
+  }
+  g.innerHTML = h;
+}
+
+async function acionar(p) {
+  const t = C.cenas[C.cena].teclas[p];
+  if (!t) return;
+  const r = await api('/api/deck/acionar', {tipo: t.tipo, alvo: t.alvo});
+  if (!r.ok) { aviso(r.erro || 'Não consegui abrir.'); const el = document.querySelector(`.tecla[data-p="${p}"]`); if (el) { el.classList.add('erro'); setTimeout(() => el.classList.remove('erro'), 400); } }
+}
+
+function fechar() { $('#vel').classList.remove('on'); }
+function abrirCx(html) { $('#cx').innerHTML = html; $('#vel').classList.add('on'); }
+
+function editarTecla(p) {
+  const t = Object.assign({nome: '', cor: CORES[0], icone: '⭐', tipo: 'pasta', alvo: ''}, C.cenas[C.cena].teclas[p] || {});
+  abrirCx(`<h3>Tecla ${p + 1}</h3>
+  <label>Nome</label><input type="text" id="eNome" value="${esc(t.nome)}" maxlength="40">
+  <label>O que abrir</label><select id="eTipo">${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}"${k === t.tipo ? ' selected' : ''}>${v}</option>`).join('')}</select>
+  <div id="eAlvoBox"><label id="eAlvoRot"></label><div class="lin"><input type="text" id="eAlvo" value="${esc(t.alvo)}"><button class="bt" id="eProc">Procurar…</button></div><div class="nota" id="eDica"></div></div>
+  <label>Ícone</label><input type="text" id="eIcone" value="${esc(t.icone)}" maxlength="4" style="width:80px"><div class="icones">${ICONES.map(i => `<button data-i="${i}"${i === t.icone ? ' class="at"' : ''}>${i}</button>`).join('')}</div>
+  <label>Cor</label><div class="cores">${CORES.map(c => `<button data-c="${c}" style="background:${c}"${c === t.cor ? ' class="at"' : ''}></button>`).join('')}<input type="color" id="eCor" value="${esc(t.cor)}" style="width:34px;height:30px;border:0;background:none;padding:0"></div>
+  <div class="rod"><button class="bt pe" id="eApaga">Limpar tecla</button><button class="bt" id="eCancela">Cancelar</button><button class="bt pr" id="eOk">Salvar</button></div>`);
+  let cor = t.cor;
+  const atualiza = () => {
+    const tp = $('#eTipo').value;
+    $('#eAlvoBox').style.display = tp === 'app' ? 'none' : 'block';
+    $('#eAlvoRot').textContent = {programa: 'Programa (caminho do .exe ou comando)', pasta: 'Pasta', site: 'Endereço do site', arquivo: 'Arquivo'}[tp] || '';
+    $('#eDica').textContent = {programa: 'Ex.: C:\\Program Files\\...\\programa.exe, calc ou notepad', pasta: 'Abre a pasta no Explorador.', site: 'Ex.: youtube.com', arquivo: 'Abre com o programa padrão do Windows.'}[tp] || '';
+    $('#eProc').style.display = (tp === 'pasta' || tp === 'arquivo' || tp === 'programa') ? '' : 'none';
+  };
+  atualiza();
+  $('#eTipo').onchange = atualiza;
+  $('#eProc').onclick = async () => { $('#eProc').textContent = 'Aguarde…'; const r = await api('/api/deck/escolher', {tipo: $('#eTipo').value === 'pasta' ? 'pasta' : 'arquivo'}); $('#eProc').textContent = 'Procurar…'; if (r.caminho) { $('#eAlvo').value = r.caminho; if (!$('#eNome').value) $('#eNome').value = r.caminho.replace(/[\\/]+$/, '').split(/[\\/]/).pop().replace(/\.[^.]+$/, ''); } };
+  document.querySelectorAll('.icones button').forEach(b => b.onclick = () => { $('#eIcone').value = b.dataset.i; document.querySelectorAll('.icones button').forEach(x => x.classList.toggle('at', x === b)); });
+  document.querySelectorAll('.cores button').forEach(b => b.onclick = () => { cor = b.dataset.c; $('#eCor').value = cor; document.querySelectorAll('.cores button').forEach(x => x.classList.toggle('at', x === b)); });
+  $('#eCor').oninput = e => { cor = e.target.value; document.querySelectorAll('.cores button').forEach(x => x.classList.remove('at')); };
+  $('#eCancela').onclick = fechar;
+  $('#eApaga').onclick = async () => { delete C.cenas[C.cena].teclas[p]; fechar(); await salvar(); desenhar(); };
+  $('#eOk').onclick = async () => {
+    const tp = $('#eTipo').value;
+    C.cenas[C.cena].teclas[p] = {nome: $('#eNome').value.trim() || (tp === 'app' ? 'Automações' : 'Tecla'), tipo: tp, alvo: tp === 'app' ? '' : $('#eAlvo').value.trim().replace(/^"|"$/g, ''), icone: $('#eIcone').value.trim() || '⭐', cor};
+    fechar(); await salvar(); desenhar();
+  };
+}
+
+function configurar() {
+  abrirCx(`<h3>Configurações do Stream Deck</h3>
+  <div class="lin"><div><label>Colunas (teclas na largura)</label><input type="number" id="cC" min="1" max="12" value="${C.colunas}"></div><div><label>Linhas (teclas na altura)</label><input type="number" id="cL" min="1" max="10" value="${C.linhas}"></div></div>
+  <div class="lin"><div><label>Quantidade de cenas</label><input type="number" id="cN" min="1" max="12" value="${C.ncenas}"></div><div><label>Tamanho da tecla ao abrir (px)</label><input type="number" id="cT" min="60" max="220" step="10" value="${C.tam}"></div></div>
+  <div class="nota">Total: ${C.colunas * C.linhas} teclas por cena. Ao diminuir a grade ou as cenas, as teclas que ficam de fora são só escondidas — voltam se você aumentar de novo.</div>
+  <label>Nome da cena atual</label><input type="text" id="cNome" maxlength="30" value="${esc(C.cenas[C.cena].nome)}">
+  <label class="chk"><input type="checkbox" id="cFix" ${C.fixar ? 'checked' : ''}> Manter esta janela sempre na frente das outras</label>
+  <div class="nota">A janela pode ser redimensionada à vontade: as teclas crescem e diminuem juntas.</div>
+  <label>Cópia de segurança</label><div class="lin"><button class="bt" id="cExp">Exportar</button><button class="bt" id="cImp">Importar</button></div><input type="file" id="cArq" accept=".json" style="display:none">
+  <div class="rod"><button class="bt" id="cCan">Cancelar</button><button class="bt pr" id="cOk">Salvar</button></div>`);
+  $('#cCan').onclick = fechar;
+  $('#cExp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(C, null, 1)], {type: 'application/json'})); a.download = 'stream_deck.json'; a.click(); };
+  $('#cImp').onclick = () => $('#cArq').click();
+  $('#cArq').onchange = async e => { const f = e.target.files[0]; if (!f) return; const r = await api('/api/deck/importar', {texto: await f.text()}); if (r.ok) { C = r.config; fechar(); desenhar(); } else aviso(r.erro); };
+  $('#cOk').onclick = async () => {
+    const n = (id, a, b) => Math.max(a, Math.min(b, parseInt($(id).value) || a));
+    C.colunas = n('#cC', 1, 12); C.linhas = n('#cL', 1, 10); C.ncenas = n('#cN', 1, 12); C.tam = n('#cT', 60, 220);
+    while (C.cenas.length < C.ncenas) C.cenas.push({nome: 'Cena ' + (C.cenas.length + 1), teclas: {}});
+    if (C.cena >= C.ncenas) C.cena = C.ncenas - 1;
+    C.cenas[C.cena].nome = $('#cNome').value.trim() || 'Cena ' + (C.cena + 1);
+    const fix = $('#cFix').checked, mudou = fix !== C.fixar; C.fixar = fix;
+    fechar(); await salvar(); desenhar();
+    if (mudou) { const r = await api('/api/deck/fixar', {fixar: fix}); if (!r.ok) aviso(r.erro); }
+  };
+}
+
+document.addEventListener('click', async e => {
+  const cena = e.target.closest('.cena');
+  if (cena) { C.cena = +cena.dataset.i; await salvar(); desenhar(); return; }
+  if (e.target.closest('#bEdit')) { edit = !edit; desenhar(); return; }
+  if (e.target.closest('#bCfg')) { configurar(); return; }
+  if (e.target === $('#vel')) { fechar(); return; }
+  const t = e.target.closest('.tecla');
+  if (t && !$('#vel').classList.contains('on')) { const p = +t.dataset.p; if (edit || t.classList.contains('vazia')) { if (t.classList.contains('vazia') && !edit) { edit = true; desenhar(); } editarTecla(p); } else acionar(p); }
+});
+document.addEventListener('contextmenu', e => { const t = e.target.closest('.tecla'); if (t) { e.preventDefault(); editarTecla(+t.dataset.p); } });
+document.addEventListener('dblclick', async e => {
+  const c = e.target.closest('.cena');
+  if (c && edit) { const i = +c.dataset.i; const n = prompt('Nome da cena:', C.cenas[i].nome); if (n && n.trim()) { C.cenas[i].nome = n.trim().slice(0, 30); await salvar(); desenhar(); } }
+});
+document.addEventListener('dragstart', e => { const t = e.target.closest('.tecla.cheia'); if (!t || !edit) { e.preventDefault(); return; } arrasta = +t.dataset.p; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(arrasta)); });
+document.addEventListener('dragover', e => { const t = e.target.closest('.tecla'); if (t && arrasta !== null) { e.preventDefault(); document.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); t.classList.add('alvo'); } });
+document.addEventListener('drop', async e => {
+  const t = e.target.closest('.tecla'); if (!t || arrasta === null) return; e.preventDefault();
+  const de = arrasta, para = +t.dataset.p; arrasta = null;
+  const tk = C.cenas[C.cena].teclas, a = tk[de], b = tk[para];
+  if (de === para) { desenhar(); return; }
+  if (b) tk[de] = b; else delete tk[de];
+  tk[para] = a;
+  await salvar(); desenhar();
+});
+document.addEventListener('dragend', () => { arrasta = null; document.querySelectorAll('.alvo').forEach(x => x.classList.remove('alvo')); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+
+(async () => {
+  const r = await api('/api/deck/ler');
+  if (!r.ok) { document.body.innerHTML = '<p style="padding:30px">O programa principal não está aberto.</p>'; return; }
+  C = r.config;
+  desenhar();
+})();
+</script></body></html>

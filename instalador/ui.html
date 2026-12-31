@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Luiz Paulo Automações</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--az:#1d4ed8;--az2:#1e3a8a;--tx:#101828;--tx2:#475467;--bd:#e4e7ec;--ok:#067647;--er:#b42318;--bg:#f2f4f7}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:var(--tx);background:var(--bg)}
+.topo{background:linear-gradient(135deg,#0b1220,#1e3a8a);color:#fff;padding:26px 32px;display:flex;gap:16px;align-items:center}
+.topo img{width:58px;height:58px;border-radius:12px;background:#0b1220}
+.topo h1{margin:0;font-size:21px;letter-spacing:.2px}
+.topo small{opacity:.8;font-size:13px}
+main{padding:26px 32px 20px}
+p{line-height:1.5;margin:0 0 14px;color:var(--tx2);font-size:14.5px}
+label.l{display:block;font-weight:600;font-size:13px;margin:16px 0 6px}
+input[type=text]{width:100%;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;font-size:14px;background:#fff;color:var(--tx)}
+.chk{display:flex;gap:10px;align-items:center;margin:14px 0;font-size:14px;color:var(--tx)}
+.chk input{width:18px;height:18px}
+button{font:inherit;font-weight:600;font-size:15px;border:0;border-radius:10px;padding:12px 22px;cursor:pointer;background:var(--az);color:#fff}
+button:hover{background:var(--az2)}
+button.b2{background:#fff;color:var(--tx);border:1px solid var(--bd)}
+button.b2:hover{background:#f9fafb}
+.barra{height:14px;background:#e4e7ec;border-radius:99px;overflow:hidden;margin:22px 0 10px}
+.barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2563eb,#38bdf8);border-radius:99px;transition:width .3s}
+.msg{font-size:14px;color:var(--tx);min-height:22px}
+.pct{font-weight:700;font-size:34px;margin:8px 0 0}
+.nota{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:12px 14px;font-size:13.5px;color:var(--tx2);margin:14px 0}
+.ok{color:var(--ok)} .er{color:var(--er)}
+.grande{font-size:46px;line-height:1}
+.linha{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.aviso{background:#fffaeb;border:1px solid #fedf89;border-radius:10px;padding:12px 14px;font-size:13.5px;color:#7a2e0e;margin:14px 0}
+</style>
+</head>
+<body>
+<div class="topo"><img src="/ico" alt=""><div><h1 id="titulo">Luiz Paulo Automações</h1><small id="sub"></small></div></div>
+<main id="tela"></main>
+<script>
+var E = null, desk = true, pasta = null, apagar = false, todos = false;
+function $(i){return document.getElementById(i);}
+function api(u, corpo){
+  return fetch(u, corpo === undefined ? {} : {method:'POST', body: JSON.stringify(corpo)}).then(function(r){return r.json();}).catch(function(){return null;});
+}
+function esc(s){return String(s||'').replace(/[&<>"]/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+setInterval(function(){ fetch('/api/vivo').catch(function(){}); }, 2000);
+fetch('/api/vivo').catch(function(){});
+
+function desenhar(){
+  var t = $('tela'), instalando = E.modo === 'instalar';
+  $('sub').textContent = (instalando ? 'Instalador' : 'Desinstalador') + (E.versao ? ' · versão ' + E.versao : '');
+  if (E.fase === 'inicio'){
+    if (pasta === null) pasta = E.pasta;
+    if (instalando){
+      t.innerHTML = '<p>Vai instalar o programa neste computador. <b>Não precisa ter Python instalado</b>: o instalador traz o próprio, numa pasta só do programa, sem mexer em nada do que já existe.</p>' +
+        '<label class="l">Para quem instalar</label>' +
+        '<label class="chk"><input type="radio" name="quem" ' + (!todos ? 'checked' : '') + ' onchange="quem(false)"> <b>Só para mim</b> (recomendado) · não pede administrador</label>' +
+        '<label class="chk"><input type="radio" name="quem" ' + (todos ? 'checked' : '') + ' onchange="quem(true)"> <b>Para todos os usuários do computador</b> · instala em Arquivos de Programas e pede administrador</label>' +
+        '<label class="l" for="pasta">Pasta da instalação</label><input type="text" id="pasta" value="' + esc(pasta) + '" oninput="pasta=this.value">' +
+        '<label class="chk"><input type="checkbox" id="desk" ' + (desk ? 'checked' : '') + ' onchange="desk=this.checked"> Criar atalho na Área de trabalho</label>' +
+        '<div class="nota">É preciso estar conectado à internet agora e na primeira abertura do programa (ele baixa as bibliotecas de imagem, PDF e vídeo). </div>' +
+        '<div class="linha"><button onclick="instalar()">Instalar</button><button class="b2" onclick="fechar()">Cancelar</button></div>';
+    } else {
+      t.innerHTML = '<p>Vai remover o <b>Luiz Paulo Automações</b> deste computador.</p><div class="nota">Pasta: ' + esc(E.pasta) + '</div>' +
+        (E.dados ? '<label class="chk"><input type="checkbox" id="ap" onchange="apagar=this.checked"> Apagar também minhas configurações (atalhos do Stream Deck, lista do Cofre, preferências)</label>' : '') +
+        '<div class="aviso"><b>Antes de continuar:</b> abra as pastas trancadas no Cofre. Sem o programa não há como abri-las. As regras de bloqueio de internet ficam no Firewall do Windows; se quiser liberar, use "Liberar todos" no programa antes de desinstalar.</div>' +
+        '<div class="linha"><button onclick="desinstalar()">Desinstalar</button><button class="b2" onclick="fechar()">Cancelar</button></div>';
+    }
+  } else if (E.fase === 'ocupado'){
+    t.innerHTML = '<div class="pct">' + Math.round(E.pct) + '%</div><div class="barra"><i style="width:' + E.pct + '%"></i></div><div class="msg">' + esc(E.msg) + '</div>' +
+      '<div class="nota">' + (instalando ? 'Pode levar alguns minutos. Não desligue o computador.' : 'Só um instante.') + '</div>';
+  } else if (E.fase === 'pronto'){
+    if (instalando){
+      t.innerHTML = '<div class="grande ok">✔</div><h2 class="ok" style="margin:10px 0 6px">Instalação concluída</h2>' + (E.nota ? '<div class="aviso">' + esc(E.nota) + '</div>' : '<p style="color:var(--ok)">O programa já aparece em Configurações → Aplicativos, e pode ser desinstalado de lá.</p>') +
+        '<p>Na primeira abertura o programa baixa as bibliotecas que faltam e mostra o andamento numa janela preta. Pode levar alguns minutos. Depois, é só abrir pelo atalho.</p>' +
+        '<div class="nota">Para atualizar no futuro: copie o novo <b>automacoes_vX.Y.Z.py</b> para a pasta <b>programa</b> dentro de ' + esc(E.pasta) + ' e abra o atalho.</div>' +
+        '<div class="linha"><button onclick="abrir()">Abrir o programa agora</button><button class="b2" onclick="fechar()">Fechar</button></div>';
+    } else {
+      t.innerHTML = '<div class="grande ok">✔</div><h2 class="ok" style="margin:10px 0 6px">Programa removido</h2>' + (E.nota ? '<div class="nota">' + esc(E.nota) + '</div>' : '') +
+        '<div class="linha"><button onclick="fechar()">Fechar</button></div>';
+    }
+  } else {
+    t.innerHTML = '<div class="grande er">✖</div><h2 class="er" style="margin:10px 0 6px">Não deu certo</h2><div class="nota">' + esc(E.erro) + '</div>' +
+      '<p>Nada do que já existia no computador foi alterado. Se precisar de ajuda, tire uma foto desta tela.</p>' +
+      '<div class="linha"><button onclick="tentar()">Tentar de novo</button><button class="b2" onclick="fechar()">Fechar</button></div>';
+  }
+}
+var ultimo = '';
+function ciclo(){
+  api('/api/estado').then(function(e){
+    if (e){
+      E = e;
+      var chave = e.fase + '|' + e.modo + (e.fase === 'inicio' ? '' : '|' + Math.round(e.pct) + '|' + e.msg + '|' + e.erro);
+      if (chave !== ultimo){ ultimo = chave; desenhar(); }
+    }
+    setTimeout(ciclo, 400);
+  });
+}
+function quem(t){ todos = t; pasta = t ? E.pasta_todos : E.pasta; desenhar(); }
+function instalar(){ var p = $('pasta').value.trim(); api('/api/instalar', {pasta: p, desktop: desk, todos: todos}); ultimo = ''; }
+function desinstalar(){ api('/api/desinstalar', {apagar: apagar}); ultimo = ''; }
+function tentar(){ api('/api/zerar', {}).then(function(){ ultimo = ''; }); }
+function abrir(){ api('/api/abrir', {}); $('tela').innerHTML = '<p>Abrindo o programa…</p>'; }
+function fechar(){ api('/api/fechar', {}).then(function(){ try{ window.close(); }catch(x){} }); }
+ciclo();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+app/automacoes.py
+app/dados/
+app/__pycache__/
+instalador/payload/automacoes_v*.py
+*.exe
+dados/
+__pycache__/
