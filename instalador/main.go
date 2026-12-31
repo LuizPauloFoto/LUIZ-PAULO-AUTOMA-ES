@@ -8,7 +8,6 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"embed"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -24,7 +23,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf16"
 )
 
 //go:embed payload/*
@@ -130,17 +128,6 @@ func rodar(timeout time.Duration, nome string, args ...string) (string, error) {
 		return saida.String(), errors.New("demorou demais")
 	}
 }
-
-func powershell(script string) (string, error) {
-	u := utf16.Encode([]rune(script))
-	b := make([]byte, 0, len(u)*2)
-	for _, x := range u {
-		b = append(b, byte(x), byte(x>>8))
-	}
-	return rodar(3*time.Minute, "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-EncodedCommand", base64.StdEncoding.EncodeToString(b))
-}
-
-func aspas(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 // ---------------------------------------------------------------- download e arquivos
 func baixar(url, dest string, p0, p1 float64, rotulo string) (string, error) {
@@ -380,7 +367,8 @@ func instalar(p PedidoInst) (err error) {
 
 	prog(2, "Fechando o programa, se estiver aberto…")
 	if !teste() && runtime.GOOS == "windows" {
-		powershell(`Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(` + aspas(pasta) + `, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { try { $_.Kill() } catch {} }; Start-Sleep -Milliseconds 800`)
+		fecharProcessosEm(pasta)
+		time.Sleep(800 * time.Millisecond)
 	}
 
 	prog(4, "Copiando o programa…")
@@ -435,28 +423,9 @@ func instalar(p PedidoInst) (err error) {
 	if !teste() && runtime.GOOS == "windows" {
 		prog(86, "Criando os atalhos…")
 		ico, ini := filepath.Join(pasta, "luizpaulo.ico"), filepath.Join(pasta, "iniciar.py")
-		pastaMenu, pastaDesk := "Programs", "Desktop"
-		if p.Todos {
-			pastaMenu, pastaDesk = "CommonPrograms", "CommonDesktopDirectory"
-		}
-		desk := "$false"
-		if p.Desktop {
-			desk = "$true"
-		}
-		script := `$ErrorActionPreference='Stop'
-$w = New-Object -ComObject WScript.Shell
-function A($c,$t,$a,$d,$i,$x){ $s=$w.CreateShortcut($c); $s.TargetPath=$t; $s.Arguments=$a; $s.WorkingDirectory=$d; $s.IconLocation=$i; $s.Description=$x; $s.WindowStyle=7; $s.Save() }
-$py=` + aspas(pyExe(py)) + `; $ini='"' + ` + aspas(ini) + ` + '"'; $d=` + aspas(progDir) + `; $ico=` + aspas(ico) + `
-$menu = Join-Path ([Environment]::GetFolderPath('` + pastaMenu + `')) ` + aspas(nomeApp) + `
-New-Item -ItemType Directory -Force $menu | Out-Null
-A (Join-Path $menu ` + aspas(nomeApp+".lnk") + `) $py $ini $d $ico 'Abrir o programa'
-A (Join-Path $menu 'Reparar.lnk') $py ($ini + ' --reparar') $d $ico 'Conferir e baixar de novo o que faltar'
-A (Join-Path $menu 'Desinstalar.lnk') ` + aspas(filepath.Join(pasta, "Desinstalar.exe")) + ` '--desinstalar' ` + aspas(pasta) + ` $ico 'Remover o programa deste computador'
-if (` + desk + `) { A (Join-Path ([Environment]::GetFolderPath('` + pastaDesk + `')) ` + aspas(nomeApp+".lnk") + `) $py $ini $d $ico 'Abrir o programa' }
-`
-		if out, e := powershell(script); e != nil {
-			logf("atalhos: %v %s", e, out)
-			return fmt.Errorf("não consegui criar os atalhos: %s", strings.TrimSpace(out))
+		if e := criarAtalhosPrograma(p.Todos, p.Desktop, nomeApp, pyExe(py), ini, progDir, ico, filepath.Join(pasta, "Desinstalar.exe"), pasta); e != nil {
+			logf("atalhos: %v", e)
+			return fmt.Errorf("não consegui criar os atalhos: %v", e)
 		}
 
 		prog(94, "Registrando na lista de programas do Windows…")
@@ -525,7 +494,8 @@ func desinstalar(pasta string, apagarDados bool) (err error) {
 	todos := e0 == nil
 	if !teste() && runtime.GOOS == "windows" {
 		prog(10, "Fechando o programa…")
-		powershell(`Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith(` + aspas(pasta) + `, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { try { $_.Kill() } catch {} }; Start-Sleep -Seconds 2`)
+		fecharProcessosEm(pasta)
+		time.Sleep(1500 * time.Millisecond)
 
 		prog(30, "Tirando os menus do botão direito…")
 		out, _ := rodar(time.Minute, "reg", "query", `HKCU\Software\Classes\SystemFileAssociations`)
@@ -539,12 +509,7 @@ func desinstalar(pasta string, apagarDados bool) (err error) {
 			}
 		}
 		prog(50, "Removendo atalhos e o registro…")
-		pm, pd := "Programs", "Desktop"
-		if todos {
-			pm, pd = "CommonPrograms", "CommonDesktopDirectory"
-		}
-		powershell(`Remove-Item (Join-Path ([Environment]::GetFolderPath('` + pd + `')) ` + aspas(nomeApp+".lnk") + `) -Force -ErrorAction SilentlyContinue
-Remove-Item (Join-Path ([Environment]::GetFolderPath('` + pm + `')) ` + aspas(nomeApp) + `) -Recurse -Force -ErrorAction SilentlyContinue`)
+		removerAtalhosPrograma(todos, nomeApp)
 		apagarChave(todos, `Software\Microsoft\Windows\CurrentVersion\Uninstall\LuizPauloAutomacoes`)
 	}
 	prog(70, "Apagando os arquivos…")

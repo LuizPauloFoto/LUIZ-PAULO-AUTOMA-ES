@@ -3,7 +3,7 @@
 Programa local para Windows (janela própria, em português) com várias ferramentas: conversor de imagens, PDF e vídeo, tamanhos de pastas, Firewall, Cofre de pastas e Stream Deck.
 
 ## Instalar
-Baixe **Setup_LuizPauloAutomacoes_v1.28.3.exe** (nesta página, em Releases ou na lista de arquivos) e execute. Não precisa de Python.
+Baixe **Setup_LuizPauloAutomacoes_v1.28.4.exe** (nesta página, em Releases ou na lista de arquivos) e execute. Não precisa de Python.
 
 ## Atualizações
 O programa consulta o arquivo `versao.json` deste repositório ao abrir e avisa quando há versão nova.

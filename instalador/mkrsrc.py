@@ -3,6 +3,7 @@ import struct, sys
 
 ico = open(sys.argv[1], 'rb').read()
 saida = sys.argv[2]
+versao = sys.argv[3] if len(sys.argv) > 3 else '1.0.0'
 manifesto = b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <assemblyIdentity type="win32" name="LuizPaulo.Automacoes.Instalador" version="1.0.0.0"/>
@@ -20,6 +21,25 @@ manifesto = b'''<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </windowsSettings></application>
 </assembly>
 '''
+
+def _u(s): return s.encode('utf-16-le') + b'\0\0'
+def _no(chave, valor=b'', vlen=0, tipo=1, filhos=b''):
+    b = struct.pack('<HHH', 0, vlen, tipo) + _u(chave)
+    b += b'\0' * ((-len(b)) % 4) + valor
+    b += b'\0' * ((-len(b)) % 4) + filhos
+    return struct.pack('<H', len(b)) + b[2:]
+def _pad(b): return b + b'\0' * ((-len(b)) % 4)
+def _str(k, v): return _pad(_no(k, _u(v), len(v) + 1))
+_p = (list(map(int, versao.split('.'))) + [0, 0, 0, 0])[:4]
+_fixo = struct.pack('<13I', 0xFEEF04BD, 0x10000, (_p[0] << 16) | _p[1], (_p[2] << 16) | _p[3], (_p[0] << 16) | _p[1], (_p[2] << 16) | _p[3], 0x3F, 0, 0x40004, 1, 0, 0, 0)
+_textos = [('CompanyName', 'Luiz Paulo'), ('FileDescription', 'Instalador do Luiz Paulo Automações'), ('FileVersion', versao),
+           ('InternalName', 'Setup_LuizPauloAutomacoes'), ('LegalCopyright', 'Luiz Paulo'), ('OriginalFilename', 'Setup_LuizPauloAutomacoes.exe'),
+           ('ProductName', 'Luiz Paulo Automações'), ('ProductVersion', versao)]
+_tab = _no('040904B0', b'', 0, 1, b''.join(_str(k, v) for k, v in _textos))
+_sfi = _pad(_no('StringFileInfo', b'', 0, 1, _pad(_tab)))
+_var = _pad(_no('Translation', struct.pack('<HH', 0x0409, 0x04B0), 4, 0))
+_vfi = _pad(_no('VarFileInfo', b'', 0, 1, _var))
+versaoinfo = _no('VS_VERSION_INFO', _fixo, 52, 0, _sfi + _vfi)
 _, tipo, n = struct.unpack('<HHH', ico[:6])
 imgs = []
 for i in range(n):
@@ -30,7 +50,7 @@ grp = struct.pack('<HHH', 0, 1, n)
 for i, (w, h, cores, planos, bits, dado) in enumerate(imgs):
     grp += struct.pack('<BBBBHHIH', w, h, cores, 0, planos or 1, bits or 32, len(dado), i + 1)
 # (tipo, id, dados)
-recursos = [(3, i + 1, d[5]) for i, d in enumerate(imgs)] + [(14, 1, grp), (24, 1, manifesto)]
+recursos = [(3, i + 1, d[5]) for i, d in enumerate(imgs)] + [(14, 1, grp), (24, 1, manifesto), (16, 1, versaoinfo)]
 tipos = {}
 for t, i, d in recursos:
     tipos.setdefault(t, []).append((i, d))
